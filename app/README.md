@@ -58,3 +58,19 @@ https://open.spotify.com/track/123abc?si=test -> 123abc
 ```
 
 If the backend has no candidates for a track, it returns a no-match error rather than a fabricated URL, and the Android client leaves the share action disabled.
+
+## Recovering from a failure
+
+The first connection has 5 seconds to open. After a transport failure the app waits
+1 second and allows 10 seconds for the second connection. Read timeouts remain
+5 seconds per request.
+
+1. With the resolver offline, share a valid track. After failure, verify that
+   **Try Again** replaces the share button.
+2. Open the configured base URL with `/health` appended in the phone browser.
+   If unreachable, check the private network or VPN, server address and running
+   backend. Changing the configured URL requires rebuilding the APK.
+3. Restore connectivity, return to the app and tap **Try Again**. The button
+   disappears during the request. A further failure brings it back. A match
+   enables sharing for the original track without another Spotify share.
+4. Share invalid text and confirm that no retry is offered.

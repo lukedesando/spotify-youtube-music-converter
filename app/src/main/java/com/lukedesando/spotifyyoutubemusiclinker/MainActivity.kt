@@ -4,7 +4,9 @@ import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
+import android.widget.ScrollView
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -16,11 +18,15 @@ class MainActivity : Activity() {
     private lateinit var shareButton: Button
     private val resolverClient = BackendResolverClient(BuildConfig.RESOLVER_BASE_URL)
     private var currentYoutubeMusicUrl: String? = null
-    private var currentTrackId: String? = null
+    private lateinit var retryButton: Button
+    private val attempts = ResolutionAttempts()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(createContentView())
+        setContentView(ScrollView(this).apply {
+            isFillViewport = true
+            addView(createContentView())
+        })
         renderIntent(intent)
     }
 
@@ -41,6 +47,13 @@ class MainActivity : Activity() {
         }
         youtubeMusicUrlView = TextView(this).apply {
             textSize = 16f
+        }
+        retryButton = Button(this).apply {
+            text = "Try Again"
+            visibility = View.GONE
+            setOnClickListener {
+                attempts.retry()?.let { resolveWithBackend(it) }
+            }
         }
         shareButton = Button(this).apply {
             text = "Share YouTube Music Link"
@@ -67,6 +80,7 @@ class MainActivity : Activity() {
             addView(sharedTextView)
             addView(trackIdView)
             addView(youtubeMusicUrlView)
+            addView(retryButton)
             addView(shareButton)
         }
     }
@@ -74,7 +88,9 @@ class MainActivity : Activity() {
     private fun renderIntent(intent: Intent?) {
         val sharedText = intent?.sharedText()
         val trackId = SpotifyTrackUrlParser.extractTrackId(sharedText)
-        currentTrackId = trackId
+        attempts.reset()
+        retryButton.visibility = View.GONE
+        shareButton.visibility = View.VISIBLE
         currentYoutubeMusicUrl = null
 
         sharedTextView.text = "Shared text: ${sharedText ?: "None"}"
@@ -94,8 +110,7 @@ class MainActivity : Activity() {
                     "Backend URL is not configured. Add resolverBaseUrl to local.properties."
             }
             else -> {
-                youtubeMusicUrlView.text = "Resolving with backend..."
-                resolveWithBackend(trackId)
+                resolveWithBackend(attempts.start(trackId))
             }
         }
     }
@@ -118,11 +133,14 @@ class MainActivity : Activity() {
         startActivity(Intent.createChooser(shareIntent, "Share YouTube Music link"))
     }
 
-    private fun resolveWithBackend(trackId: String) {
+    private fun resolveWithBackend(attempt: ResolutionAttempts.Attempt) {
+        retryButton.visibility = View.GONE
+        shareButton.visibility = View.VISIBLE
+        youtubeMusicUrlView.text = "Resolving with backend..."
         Thread {
-            val result = resolverClient.resolve(trackId)
+            val result = resolverClient.resolve(attempt.trackId)
             runOnUiThread {
-                if (currentTrackId != trackId) {
+                if (isDestroyed || isFinishing || !attempts.finish(attempt, result.isFailure)) {
                     return@runOnUiThread
                 }
 
@@ -135,9 +153,9 @@ class MainActivity : Activity() {
                     },
                     onFailure = { error ->
                         currentYoutubeMusicUrl = null
-                        youtubeMusicUrlView.text =
-                            "Could not resolve YouTube Music link: ${error.message ?: "unknown error"}"
-                        shareButton.isEnabled = false
+                        youtubeMusicUrlView.text = error.resolutionMessage()
+                        shareButton.visibility = View.GONE
+                        retryButton.visibility = View.VISIBLE
                     },
                 )
             }

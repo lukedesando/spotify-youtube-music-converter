@@ -50,18 +50,18 @@ class BackendResolverClient private constructor(
                 }
 
                 sleeper(retryDelayMs)
-                resolveOnce(spotifyTrackId)
+                resolveOnce(spotifyTrackId, RETRY_CONNECT_TIMEOUT_MS)
             }
         }
     }
 
-    private fun resolveOnce(spotifyTrackId: String): BackendResolveResult {
+    private fun resolveOnce(spotifyTrackId: String, connectTimeoutMs: Int = TIMEOUT_MS): BackendResolveResult {
         val endpoint = URL("${baseUrl.trimEnd('/')}/resolve")
         val connection = connectionFactory(endpoint)
 
         return try {
             connection.requestMethod = "POST"
-            connection.connectTimeout = TIMEOUT_MS
+            connection.connectTimeout = connectTimeoutMs
             connection.readTimeout = TIMEOUT_MS
             connection.doOutput = true
             connection.setRequestProperty("Content-Type", "application/json")
@@ -86,12 +86,6 @@ class BackendResolverClient private constructor(
         }
     }
 
-    private fun IOException.isRetryableTransportFailure(): Boolean {
-        return this is SocketTimeoutException ||
-            this is SocketException ||
-            this is UnknownHostException
-    }
-
     private fun String.escapeJson(): String {
         return replace("\\", "\\\\").replace("\"", "\\\"")
     }
@@ -110,6 +104,16 @@ class BackendResolverClient private constructor(
 
     private companion object {
         const val TIMEOUT_MS = 5_000
+        const val RETRY_CONNECT_TIMEOUT_MS = 10_000
         const val RETRY_DELAY_MS = 1_000L
     }
+}
+
+private fun Throwable.isRetryableTransportFailure(): Boolean =
+    this is SocketTimeoutException || this is SocketException || this is UnknownHostException
+
+internal fun Throwable.resolutionMessage(): String = when {
+    isRetryableTransportFailure() ->
+        "Resolver unreachable. Check your network, VPN (if needed), and resolver service."
+    else -> "Could not resolve YouTube Music link: ${message ?: "unknown error"}"
 }
