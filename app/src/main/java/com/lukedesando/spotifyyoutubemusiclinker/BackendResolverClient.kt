@@ -87,6 +87,7 @@ class BackendResolverClient private constructor(
         val connection = connectionFactory(endpoint)
 
         return try {
+            connection.instanceFollowRedirects = false
             connection.requestMethod = "POST"
             connection.connectTimeout = connectTimeoutMs
             connection.readTimeout = TIMEOUT_MS

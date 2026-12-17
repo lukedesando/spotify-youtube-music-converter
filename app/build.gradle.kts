@@ -38,6 +38,12 @@ android {
         )
     }
 
+    buildTypes {
+        getByName("release") {
+            buildConfigField("String", "RESOLVER_BASE_URL", "\"\"")
+        }
+    }
+
     buildFeatures {
         buildConfig = true
     }
@@ -53,5 +59,7 @@ kotlin {
 }
 
 dependencies {
+    implementation("androidx.core:core:1.13.1")
+    testImplementation("org.json:json:20240303")
     testImplementation("junit:junit:4.13.2")
 }

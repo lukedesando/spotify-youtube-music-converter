@@ -80,6 +80,10 @@ Invoke-RestMethod http://127.0.0.1:8000/health
 
 `ytmusicapi` is the default candidate provider and does not require a YouTube API key. Set `YOUTUBE_API_KEY` only when using the `youtube_api` or `both` provider modes.
 
+## Android updates
+
+Download the signed converter.apk from [Releases](https://github.com/lukedesando/spotify-youtube-music-converter/releases). Use **Check for Updates** on the phone for later builds. See [installation, resolver setup and signing](app/README.md#signed-wireless-updates) before switching from debug.
+
 ## Android build
 
 Requirements: JDK 17 and an Android SDK with API 35 available.

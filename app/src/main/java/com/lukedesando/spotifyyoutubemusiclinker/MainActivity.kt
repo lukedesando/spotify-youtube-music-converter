@@ -15,6 +15,13 @@ import android.widget.LinearLayout
 import android.widget.TextView
 
 class MainActivity : Activity() {
+    private val updates by lazy { AppUpdates(this) }
+
+    override fun onResume() {
+        super.onResume()
+        updates.resumeInstall()
+    }
+
     private lateinit var sharedTextView: TextView
     private lateinit var trackIdView: TextView
     private lateinit var youtubeMusicUrlView: TextView
@@ -106,6 +113,10 @@ class MainActivity : Activity() {
                         .show()
                 }
             })
+            addView(Button(context).apply {
+                text = "Check for Updates"
+                setOnClickListener { updates.check(this) }
+            })
         }
     }
 
@@ -130,6 +141,10 @@ class MainActivity : Activity() {
                 uri.fragment != null || uri.port == 0 || uri.port > 65535
             ) {
                 input.error = "Enter an HTTP or HTTPS base URL without credentials or query parameters."
+                return@setOnClickListener
+            }
+            if (!BuildConfig.DEBUG && !trustedTransport(uri)) {
+                input.error = "Use HTTPS or your private Tailscale IPv4 address."
                 return@setOnClickListener
             }
             settings.edit().putString("url", url).apply()

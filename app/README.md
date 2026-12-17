@@ -21,21 +21,25 @@ Set a backend URL in the untracked root `local.properties` file:
 resolverBaseUrl=http://<reachable-backend-host>:8000
 ```
 
-The host can be a development machine or server as long as the Android device can reach it. Do not commit personal LAN or private-network addresses. A saved **Resolver settings** URL takes precedence over the build default. CI builds have no default. Save the trusted base URL once on the phone. Saving retries the current share. HTTP is supported by debug builds only.
+The host can be a development machine or server as long as the Android device can reach it. Do not commit personal LAN or private-network addresses. A saved **Resolver settings** URL takes precedence over the build default. CI builds have no default. Save the trusted base URL once on the phone. Saving retries the current share. Use HTTPS or the numeric HTTP address of your trusted Tailscale resolver with Tailscale connected. The app checks the address range but cannot verify that the VPN is active.
 
-## Update an existing debug installation from ENVY
+## Signed wireless updates
 
-After both CI jobs pass on main, connect one authorized phone by USB or paired wireless ADB. From the repository root run:
+1. Before switching from debug, record the resolver URL. Download **converter.apk** from [GitHub Releases](https://github.com/lukedesando/spotify-youtube-music-converter/releases) first. The dedicated signing certificate requires removing the debug app once, which erases its local data. Install the downloaded release and save the URL in **Resolver settings**.
+2. Tap **Check for Updates** when you want a new build. Review the recent changes and tap **Download and Install**. If prompted, allow this app to install packages and confirm the update in Android. Later updates retain the saved URL. No background checks or notifications.
+3. If verification fails, keep your existing installation. Check the signing certificate, GitHub asset digest and version. The app shows up to 30 recent releases and checks GitHub independently of the resolver.
+
+### Maintainer setup
+
+On your own computer with Python 3.10+, JDK 17 keytool and authenticated GitHub CLI with repository administration access, run this once from the PR branch before merging.
 
 ```powershell
-python scripts/update_phone.py
+python scripts/setup_signing.py
 ```
 
-Requirements include Python 3.10+, authenticated GitHub CLI, Java 17 on PATH, Android SDK platform-tools and build-tools, and the original standard Android debug keystore under your Windows profile. Set ANDROID_HOME for a nonstandard SDK location. Use `--serial DEVICE` to select one phone.
+Save the random password separately from an encrypted backup of the generated converter.p12 in ~/.android/converter-release. The script sends the key and password together through stdin to one repository Actions secret, ANDROID_SIGNING_BUNDLE. Protect workflow edits and repository write access. Never paste the bundle in chat or commit it. If the secret is lost, restore the same file and rerun the script with the original password. A replacement key breaks update compatibility.
 
-The helper downloads the APK for current main, signs it again with the local debug key, verifies the signature and uses adb install -r. The key stays on ENVY. Only run this for main commits you trust. A signing mismatch or downgrade should stop installation. Keep the installed app and locate the original key if that happens.
-
-The public converter-debug artifact has a temporary CI signature. Do not install it directly. Main pushes and manual CI runs on main retain it for 14 days. If expired, dispatch CI on main again. Version codes follow CI run numbers. Local builds default to code 1, so use a new workflow run for subsequent updates.
+Pushes to main and manual CI runs on main publish version 0.1.N using CI run number N and version code N+1. Keep the workflow counter increasing. Both test jobs must pass before signing. PRs test signing with a disposable key. Only the publishing job has write permission. If setup is late, dispatch CI on main after configuring the secret. Use a new workflow dispatch for a new version. Verify the first release on the device, then dispatch a second build to test in-place installation.
 
 ## Build and test
 
@@ -89,21 +93,3 @@ The first connection has 5 seconds to open. After a transport failure the app wa
    disappears during the request. A further failure brings it back. A match
    enables sharing for the original track without another Spotify share.
 4. Share invalid text and confirm that no retry or health check is offered.
-
-### Automatically update one connected phone
-
-On ENVY, run `adb devices` and copy the authorized phone's serial. In PowerShell:
-
-```powershell
-python scripts/update_phone.py --watch --serial YOUR_SERIAL
-```
-
-Leave that window running. Every 30 seconds the helper checks for a successful
-build of current main. It signs and installs newer versions automatically on
-that serial, including after reconnecting. Use only while you trust changes to
-main. Press Ctrl+C to stop. Installation can interrupt an active conversion.
-Keep the original signing key. On a signature error stop the watcher and check
-the key before continuing. The helper requires an existing installation.
-
-Open **What’s new** for the installed version and five recent commit subjects.
-The phone does not poll GitHub or request notification permission.
