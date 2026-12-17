@@ -26,8 +26,9 @@ android {
         applicationId = "com.lukedesando.spotifyyoutubemusiclinker"
         minSdk = 23
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        val buildNumber = providers.gradleProperty("ciBuildNumber").orNull?.toInt()
+        versionCode = (buildNumber ?: 0) + 1
+        versionName = if (buildNumber == null) "0.1.0" else "0.1.$buildNumber"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField(

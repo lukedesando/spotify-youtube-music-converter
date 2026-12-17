@@ -21,7 +21,21 @@ Set a backend URL in the untracked root `local.properties` file:
 resolverBaseUrl=http://<reachable-backend-host>:8000
 ```
 
-The host can be a development machine or server as long as the Android device can reach it. Do not commit personal LAN or private-network addresses. If `resolverBaseUrl` is missing, the app shows a configuration message and keeps the share button disabled.
+The host can be a development machine or server as long as the Android device can reach it. Do not commit personal LAN or private-network addresses. A saved **Resolver settings** URL takes precedence over the build default. CI builds have no default. Save the trusted base URL once on the phone. Saving retries the current share. HTTP is supported by debug builds only.
+
+## Update an existing debug installation from ENVY
+
+After both CI jobs pass on main, connect one authorized phone by USB or paired wireless ADB. From the repository root run:
+
+```powershell
+python scripts/update_phone.py
+```
+
+Requirements include Python 3.10+, authenticated GitHub CLI, Java 17 on PATH, Android SDK platform-tools and build-tools, and the original standard Android debug keystore under your Windows profile. Set ANDROID_HOME for a nonstandard SDK location. Use `--serial DEVICE` to select one phone.
+
+The helper downloads the APK for current main, signs it again with the local debug key, verifies the signature and uses adb install -r. The key stays on ENVY. Only run this for main commits you trust. A signing mismatch or downgrade should stop installation. Keep the installed app and locate the original key if that happens.
+
+The public converter-debug artifact has a temporary CI signature. Do not install it directly. Main pushes and manual CI runs on main retain it for 14 days. If expired, dispatch CI on main again. Version codes follow CI run numbers. Local builds default to code 1, so use a new workflow run for subsequent updates.
 
 ## Build and test
 
