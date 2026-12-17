@@ -107,6 +107,7 @@ class BackendResolverClientTest {
 
     @Test
     fun returnsSecondTransportFailureAfterOneRetry() {
+        val connections = mutableListOf<HttpURLConnection>()
         var connectionCount = 0
         val sleepDelays = mutableListOf<Long>()
         val client = BackendResolverClient(
@@ -116,7 +117,7 @@ class BackendResolverClientTest {
                 FakeHttpURLConnection(
                     url = url,
                     outputFailure = SocketTimeoutException("timeout $connectionCount"),
-                )
+                ).also { connections += it }
             },
             sleeper = { delayMs -> sleepDelays += delayMs },
         )
@@ -126,7 +127,82 @@ class BackendResolverClientTest {
         assertTrue(result.isFailure)
         assertEquals(2, connectionCount)
         assertEquals(listOf(1_000L), sleepDelays)
-        assertEquals("timeout 2", result.exceptionOrNull()?.message)
+        val error = checkNotNull(result.exceptionOrNull())
+        assertEquals("timeout 2", error.message)
+        assertTrue(error.resolutionMessage().contains("network"))
+        assertEquals(listOf(5000, 10000), connections.map { it.connectTimeout })
+    }
+
+    @Test
+    fun retryUsesFailedTrackOnlyOnceAndClearsOnSuccess() {
+        val attempts = ResolutionAttempts()
+        val first = attempts.start("123abc")
+        assertTrue(attempts.retry() == null)
+        assertTrue(attempts.finish(first, failed = true))
+        val retry = checkNotNull(attempts.retry())
+        assertEquals("123abc", retry.trackId)
+        assertTrue(attempts.retry() == null)
+        assertTrue(!attempts.finish(first, failed = true))
+        assertTrue(attempts.finish(retry, failed = false))
+        assertTrue(attempts.retry() == null)
+    }
+
+    @Test
+    fun newShareInvalidatesPendingAndFailedAttempts() {
+        val attempts = ResolutionAttempts()
+        val old = attempts.start("123abc")
+        attempts.reset()
+        val fresh = attempts.start("123abc")
+        assertTrue(!attempts.finish(old, failed = true))
+        assertTrue(attempts.finish(fresh, failed = true))
+        attempts.reset()
+        assertTrue(attempts.retry() == null)
+    }
+
+    @Test
+    fun healthUsesConfiguredPathAndRequiresExpectedResponse() {
+        fun checkResponse(code: Int, body: String): String {
+            val client = BackendResolverClient(
+                baseUrl = "http://resolver.test/api/",
+                connectionFactory = { url ->
+                    assertEquals("http://resolver.test/api/health", url.toString())
+                    FakeHttpURLConnection(url, code, body)
+                },
+                sleeper = { error("Health checks should not retry") },
+            )
+            return client.checkHealth()
+        }
+
+        val ok = """{ "status": "ok" }"""
+        assertTrue(checkResponse(200, ok).contains("responding"))
+        assertTrue(checkResponse(503, ok).contains("503"))
+        assertTrue(checkResponse(200, "<html>").contains("Unexpected"))
+        assertTrue(checkResponse(200, """{"status":"down"}""").contains("Unexpected"))
+    }
+
+    @Test
+    fun healthTimeoutProvidesNetworkGuidance() {
+        val client = BackendResolverClient(
+            baseUrl = "http://resolver.test",
+            connectionFactory = { throw SocketTimeoutException() },
+            sleeper = { error("Unexpected retry") },
+        )
+        assertTrue(client.checkHealth().contains("VPN"))
+    }
+
+    @Test
+    fun lateHealthResultCannotReplaceAnotherFailureForSameTrack() {
+        val attempts = ResolutionAttempts()
+        val first = attempts.start("123abc")
+        attempts.finish(first, failed = true)
+        assertTrue(attempts.isCurrentFailure(first))
+        val next = checkNotNull(attempts.retry())
+        assertTrue(!attempts.isCurrentFailure(first))
+        attempts.finish(next, failed = true)
+        assertTrue(!attempts.isCurrentFailure(first))
+        assertTrue(attempts.isCurrentFailure(next))
+        attempts.reset()
+        assertTrue(!attempts.isCurrentFailure(next))
     }
 
     private class SingleRequestHttpServer(
