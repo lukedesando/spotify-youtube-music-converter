@@ -91,6 +91,21 @@ class MainActivity : Activity() {
                 text = "Resolver settings"
                 setOnClickListener { editResolver() }
             })
+            addView(Button(context).apply {
+                text = "What’s new · v${BuildConfig.VERSION_NAME}"
+                setOnClickListener {
+                    val notes = try {
+                        assets.open("recent-changes.txt").bufferedReader().use { it.readText() }
+                    } catch (_: java.io.IOException) {
+                        "Local build. Change history is included in CI builds."
+                    }
+                    AlertDialog.Builder(this@MainActivity)
+                        .setTitle("Recent changes · v${BuildConfig.VERSION_NAME}")
+                        .setMessage(notes)
+                        .setPositiveButton("Close", null)
+                        .show()
+                }
+            })
         }
     }
 

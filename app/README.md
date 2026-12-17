@@ -89,3 +89,21 @@ The first connection has 5 seconds to open. After a transport failure the app wa
    disappears during the request. A further failure brings it back. A match
    enables sharing for the original track without another Spotify share.
 4. Share invalid text and confirm that no retry or health check is offered.
+
+### Automatically update one connected phone
+
+On ENVY, run `adb devices` and copy the authorized phone's serial. In PowerShell:
+
+```powershell
+python scripts/update_phone.py --watch --serial YOUR_SERIAL
+```
+
+Leave that window running. Every 30 seconds the helper checks for a successful
+build of current main. It signs and installs newer versions automatically on
+that serial, including after reconnecting. Use only while you trust changes to
+main. Press Ctrl+C to stop. Installation can interrupt an active conversion.
+Keep the original signing key. On a signature error stop the watcher and check
+the key before continuing. The helper requires an existing installation.
+
+Open **What’s new** for the installed version and five recent commit subjects.
+The phone does not poll GitHub or request notification permission.
