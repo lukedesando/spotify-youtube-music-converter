@@ -55,6 +55,33 @@ class BackendResolverClient private constructor(
         }
     }
 
+    internal fun checkHealth(): String = try {
+        val connection = connectionFactory(URL("${baseUrl.trimEnd('/')}/health"))
+        try {
+            connection.requestMethod = "GET"
+            connection.useCaches = false
+            connection.instanceFollowRedirects = false
+            connection.connectTimeout = 3_000
+            connection.readTimeout = 3_000
+            val code = connection.responseCode
+            when {
+                code != 200 -> "Resolver health check returned HTTP $code."
+                connection.inputStream.bufferedReader().use { reader ->
+                    HEALTH_OK.matches(reader.readText())
+                } -> "Resolver is responding now. You can try again."
+                else -> "Unexpected health response. Check the resolver address."
+            }
+        } finally {
+            connection.disconnect()
+        }
+    } catch (error: SocketTimeoutException) {
+        "Resolver check timed out. Check your network, VPN and resolver service."
+    } catch (error: IOException) {
+        "Couldn’t reach the resolver. Check your network, VPN and resolver service."
+    } catch (error: SecurityException) {
+        "Network access to the resolver is blocked."
+    }
+
     private fun resolveOnce(spotifyTrackId: String, connectTimeoutMs: Int = TIMEOUT_MS): BackendResolveResult {
         val endpoint = URL("${baseUrl.trimEnd('/')}/resolve")
         val connection = connectionFactory(endpoint)
@@ -103,6 +130,7 @@ class BackendResolverClient private constructor(
     }
 
     private companion object {
+        val HEALTH_OK = Regex("""\s*\{\s*"status"\s*:\s*"ok"\s*\}\s*""")
         const val TIMEOUT_MS = 5_000
         const val RETRY_CONNECT_TIMEOUT_MS = 10_000
         const val RETRY_DELAY_MS = 1_000L
@@ -114,6 +142,6 @@ private fun Throwable.isRetryableTransportFailure(): Boolean =
 
 internal fun Throwable.resolutionMessage(): String = when {
     isRetryableTransportFailure() ->
-        "Resolver unreachable. Check your network, VPN (if needed), and resolver service."
+        "Conversion failed during the network request."
     else -> "Could not resolve YouTube Music link: ${message ?: "unknown error"}"
 }

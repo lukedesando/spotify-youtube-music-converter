@@ -67,10 +67,11 @@ The first connection has 5 seconds to open. After a transport failure the app wa
 
 1. With the resolver offline, share a valid track. After failure, verify that
    **Try Again** replaces the share button.
-2. Open the configured base URL with `/health` appended in the phone browser.
-   If unreachable, check the private network or VPN, server address and running
-   backend. Changing the configured URL requires rebuilding the APK.
-3. Restore connectivity, return to the app and tap **Try Again**. The button
+2. Verify that the conversion error remains visible while the app checks
+   `GET /health` once in the background. The check sends no track ID.
+   Try Again works immediately. An HTTP 200 with `{"status":"ok"}` confirms
+   the resolver responds, even if an upstream music service failed.
+3. Restore connectivity and tap **Try Again**. The button
    disappears during the request. A further failure brings it back. A match
    enables sharing for the original track without another Spotify share.
-4. Share invalid text and confirm that no retry is offered.
+4. Share invalid text and confirm that no retry or health check is offered.

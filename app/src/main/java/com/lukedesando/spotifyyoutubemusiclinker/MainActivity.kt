@@ -153,11 +153,23 @@ class MainActivity : Activity() {
                     },
                     onFailure = { error ->
                         currentYoutubeMusicUrl = null
-                        youtubeMusicUrlView.text = error.resolutionMessage()
+                        showFailure(attempt, error.resolutionMessage())
                         shareButton.visibility = View.GONE
                         retryButton.visibility = View.VISIBLE
                     },
                 )
+            }
+        }.start()
+    }
+
+    private fun showFailure(attempt: ResolutionAttempts.Attempt, message: String) {
+        youtubeMusicUrlView.text = "$message\nChecking resolver…"
+        Thread {
+            val status = resolverClient.checkHealth()
+            runOnUiThread {
+                if (!isDestroyed && !isFinishing && attempts.isCurrentFailure(attempt)) {
+                    youtubeMusicUrlView.text = "$message\n$status"
+                }
             }
         }.start()
     }

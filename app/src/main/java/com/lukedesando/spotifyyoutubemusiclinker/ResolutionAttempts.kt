@@ -5,24 +5,26 @@ internal class ResolutionAttempts {
     class Attempt(val trackId: String)
 
     private var active: Attempt? = null
-    private var failedTrack: String? = null
+    private var failedAttempt: Attempt? = null
 
     fun reset() {
         active = null
-        failedTrack = null
+        failedAttempt = null
     }
 
     fun start(trackId: String): Attempt {
-        failedTrack = null
+        failedAttempt = null
         return Attempt(trackId).also { active = it }
     }
 
     fun finish(attempt: Attempt, failed: Boolean): Boolean {
         if (active !== attempt) return false
         active = null
-        if (failed) failedTrack = attempt.trackId
+        if (failed) failedAttempt = attempt
         return true
     }
 
-    fun retry(): Attempt? = failedTrack?.let { start(it) }
+    fun isCurrentFailure(attempt: Attempt) = failedAttempt === attempt
+
+    fun retry(): Attempt? = failedAttempt?.let { start(it.trackId) }
 }

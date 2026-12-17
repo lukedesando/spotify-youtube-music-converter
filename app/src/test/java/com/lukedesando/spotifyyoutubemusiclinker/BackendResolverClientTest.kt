@@ -129,7 +129,7 @@ class BackendResolverClientTest {
         assertEquals(listOf(1_000L), sleepDelays)
         val error = checkNotNull(result.exceptionOrNull())
         assertEquals("timeout 2", error.message)
-        assertTrue(error.resolutionMessage().contains("VPN"))
+        assertTrue(error.resolutionMessage().contains("network"))
         assertEquals(listOf(5000, 10000), connections.map { it.connectTimeout })
     }
 
@@ -157,6 +157,52 @@ class BackendResolverClientTest {
         assertTrue(attempts.finish(fresh, failed = true))
         attempts.reset()
         assertTrue(attempts.retry() == null)
+    }
+
+    @Test
+    fun healthUsesConfiguredPathAndRequiresExpectedResponse() {
+        fun checkResponse(code: Int, body: String): String {
+            val client = BackendResolverClient(
+                baseUrl = "http://resolver.test/api/",
+                connectionFactory = { url ->
+                    assertEquals("http://resolver.test/api/health", url.toString())
+                    FakeHttpURLConnection(url, code, body)
+                },
+                sleeper = { error("Health checks should not retry") },
+            )
+            return client.checkHealth()
+        }
+
+        val ok = """{ "status": "ok" }"""
+        assertTrue(checkResponse(200, ok).contains("responding"))
+        assertTrue(checkResponse(503, ok).contains("503"))
+        assertTrue(checkResponse(200, "<html>").contains("Unexpected"))
+        assertTrue(checkResponse(200, """{"status":"down"}""").contains("Unexpected"))
+    }
+
+    @Test
+    fun healthTimeoutProvidesNetworkGuidance() {
+        val client = BackendResolverClient(
+            baseUrl = "http://resolver.test",
+            connectionFactory = { throw SocketTimeoutException() },
+            sleeper = { error("Unexpected retry") },
+        )
+        assertTrue(client.checkHealth().contains("VPN"))
+    }
+
+    @Test
+    fun lateHealthResultCannotReplaceAnotherFailureForSameTrack() {
+        val attempts = ResolutionAttempts()
+        val first = attempts.start("123abc")
+        attempts.finish(first, failed = true)
+        assertTrue(attempts.isCurrentFailure(first))
+        val next = checkNotNull(attempts.retry())
+        assertTrue(!attempts.isCurrentFailure(first))
+        attempts.finish(next, failed = true)
+        assertTrue(!attempts.isCurrentFailure(first))
+        assertTrue(attempts.isCurrentFailure(next))
+        attempts.reset()
+        assertTrue(!attempts.isCurrentFailure(next))
     }
 
     private class SingleRequestHttpServer(
