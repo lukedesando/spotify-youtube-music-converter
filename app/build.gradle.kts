@@ -26,8 +26,9 @@ android {
         applicationId = "com.lukedesando.spotifyyoutubemusiclinker"
         minSdk = 23
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        val buildNumber = providers.gradleProperty("ciBuildNumber").orNull?.toInt()
+        versionCode = (buildNumber ?: 0) + 1
+        versionName = if (buildNumber == null) "0.1.0" else "0.1.$buildNumber"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField(
@@ -35,6 +36,12 @@ android {
             "RESOLVER_BASE_URL",
             (localProperties.getProperty("resolverBaseUrl") ?: "").asBuildConfigString(),
         )
+    }
+
+    buildTypes {
+        getByName("release") {
+            buildConfigField("String", "RESOLVER_BASE_URL", "\"\"")
+        }
     }
 
     buildFeatures {
@@ -52,5 +59,7 @@ kotlin {
 }
 
 dependencies {
+    implementation("androidx.core:core:1.13.1")
+    testImplementation("org.json:json:20240303")
     testImplementation("junit:junit:4.13.2")
 }

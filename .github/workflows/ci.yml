@@ -4,16 +4,31 @@ on:
   push:
     branches:
       - main
+  workflow_dispatch:
   pull_request:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:
+  setup-test:
+    name: Windows signing setup and recovery
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m unittest discover -s scripts -p test_setup_signing.py
+
   backend:
     name: Backend tests
     runs-on: ubuntu-latest
@@ -37,11 +52,25 @@ jobs:
         run: python -m pytest backend/tests
 
   android:
-    name: Android tests and debug build
+    name: Android tests and APK builds
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 6
+
+      - name: Include recent changes in the APK
+        run: |
+          mkdir -p app/src/main/assets
+          for rev in $(git rev-list --first-parent --max-count=5 HEAD); do
+            title=$(git show -s --format=%s "$rev")
+            if [[ "$title" == "Merge pull request #"* ]]; then
+              body=$(git show -s --format=%b "$rev" | head -1)
+              title=${body:-$title}
+            fi
+            printf '%s  %s\n\n' "${rev:0:7}" "$title"
+          done > app/src/main/assets/recent-changes.txt
 
       - name: Set up JDK 17
         uses: actions/setup-java@v5
@@ -51,4 +80,95 @@ jobs:
           cache: gradle
 
       - name: Run Android JVM tests and build
-        run: ./gradlew --no-daemon test assembleDebug
+        run: ./gradlew --no-daemon test assembleDebug assembleRelease -PciBuildNumber=${{ github.run_number }}
+
+      - name: Stage unsigned APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: unsigned-apk
+          path: |
+            app/build/outputs/apk/release/app-release-unsigned.apk
+            app/src/main/assets/recent-changes.txt
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 2
+
+  sign:
+    name: Verify APK signing
+    needs: [backend, android, setup-test]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: unsigned-apk
+      - name: Exercise signing with a disposable key
+        if: github.event_name == 'pull_request' || github.ref != 'refs/heads/main'
+        run: |
+          keytool -genkeypair -alias converter -keyalg RSA -storetype PKCS12 \
+            -keystore "$RUNNER_TEMP/test.p12" -storepass testpassword -keypass testpassword \
+            -validity 1 -dname CN=Test
+      - name: Sign and verify
+        shell: bash
+        env:
+          BUNDLE: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && secrets.ANDROID_SIGNING_BUNDLE || '' }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key="$RUNNER_TEMP/release.p12"
+          trap 'rm -f "$key"' EXIT
+          if [[ "$GITHUB_REF" == refs/heads/main && "$GITHUB_EVENT_NAME" != pull_request ]]; then
+            if [[ -z "$BUNDLE" ]]; then
+              echo "::error::Run python scripts/setup_signing.py before releasing."
+              exit 1
+            fi
+            export STORE_PASS="${BUNDLE%%:*}"
+            echo "::add-mask::$STORE_PASS"
+            printf '%s' "${BUNDLE#*:}" | base64 --decode > "$key"
+          else
+            export STORE_PASS=testpassword
+            mv "$RUNNER_TEMP/test.p12" "$key"
+          fi
+          unset BUNDLE
+          tools=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$tools" sign --ks "$key" --ks-key-alias converter --ks-pass env:STORE_PASS \
+            --out converter.apk build/outputs/apk/release/app-release-unsigned.apk
+          unset STORE_PASS
+          "$tools" verify --print-certs converter.apk
+          "${tools%/*}/aapt" dump badging converter.apk > badging.txt
+          grep -F "package: name='com.lukedesando.spotifyyoutubemusiclinker' versionCode='$((GITHUB_RUN_NUMBER+1))'" badging.txt
+          if grep -q application-debuggable badging.txt; then exit 1; fi
+          head -1 src/main/assets/recent-changes.txt > notes.txt
+      - uses: actions/upload-artifact@v7
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          name: signed-apk
+          path: |
+            converter.apk
+            notes.txt
+          overwrite: true
+          retention-days: 2
+
+  publish:
+    name: Publish signed Android release
+    needs: sign
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: signed-apk
+      - name: Publish to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          version="0.1.$GITHUB_RUN_NUMBER"
+          latest=true
+          if [[ "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" != "$GITHUB_SHA" ]]; then latest=false; fi
+          gh release create "android-$version" converter.apk --target "$GITHUB_SHA" \
+            --title "Android $version" --notes-file notes.txt --latest="$latest"

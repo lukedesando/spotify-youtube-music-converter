@@ -1,6 +1,9 @@
 package com.lukedesando.spotifyyoutubemusiclinker
 
 import android.app.Activity
+import android.app.AlertDialog
+import android.widget.EditText
+import java.net.URI
 import android.content.Intent
 import android.os.Bundle
 import android.view.Gravity
@@ -12,11 +15,20 @@ import android.widget.LinearLayout
 import android.widget.TextView
 
 class MainActivity : Activity() {
+    private val updates by lazy { AppUpdates(this) }
+
+    override fun onResume() {
+        super.onResume()
+        updates.resumeInstall()
+    }
+
     private lateinit var sharedTextView: TextView
     private lateinit var trackIdView: TextView
     private lateinit var youtubeMusicUrlView: TextView
     private lateinit var shareButton: Button
-    private val resolverClient = BackendResolverClient(BuildConfig.RESOLVER_BASE_URL)
+    private val settings by lazy { getSharedPreferences("resolver", MODE_PRIVATE) }
+    private val resolverUrl: String
+        get() = settings.getString("url", null) ?: BuildConfig.RESOLVER_BASE_URL
     private var currentYoutubeMusicUrl: String? = null
     private lateinit var retryButton: Button
     private val attempts = ResolutionAttempts()
@@ -82,6 +94,62 @@ class MainActivity : Activity() {
             addView(youtubeMusicUrlView)
             addView(retryButton)
             addView(shareButton)
+            addView(Button(context).apply {
+                text = "Resolver settings"
+                setOnClickListener { editResolver() }
+            })
+            addView(Button(context).apply {
+                text = "What’s new · v${BuildConfig.VERSION_NAME}"
+                setOnClickListener {
+                    val notes = try {
+                        assets.open("recent-changes.txt").bufferedReader().use { it.readText() }
+                    } catch (_: java.io.IOException) {
+                        "Local build. Change history is included in CI builds."
+                    }
+                    AlertDialog.Builder(this@MainActivity)
+                        .setTitle("Recent changes · v${BuildConfig.VERSION_NAME}")
+                        .setMessage(notes)
+                        .setPositiveButton("Close", null)
+                        .show()
+                }
+            })
+            addView(Button(context).apply {
+                text = "Check for Updates"
+                setOnClickListener { updates.check(this) }
+            })
+        }
+    }
+
+    private fun editResolver() {
+        val input = EditText(this).apply {
+            setSingleLine()
+            hint = "https://host:port"
+            setText(resolverUrl)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Resolver URL")
+            .setMessage("Use a trusted server. It receives your track IDs. HTTP is unencrypted.")
+            .setView(input)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Save", null)
+            .show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val url = input.text.toString().trim().trimEnd('/')
+            val uri = runCatching { URI(url) }.getOrNull()
+            if (uri == null || uri.scheme !in listOf("http", "https") ||
+                uri.host.isNullOrBlank() || uri.userInfo != null || uri.query != null ||
+                uri.fragment != null || uri.port == 0 || uri.port > 65535
+            ) {
+                input.error = "Enter an HTTP or HTTPS base URL without credentials or query parameters."
+                return@setOnClickListener
+            }
+            if (!BuildConfig.DEBUG && !trustedTransport(uri)) {
+                input.error = "Use HTTPS or your private Tailscale IPv4 address."
+                return@setOnClickListener
+            }
+            settings.edit().putString("url", url).apply()
+            dialog.dismiss()
+            renderIntent(intent)
         }
     }
 
@@ -105,9 +173,9 @@ class MainActivity : Activity() {
             trackId == null -> {
                 youtubeMusicUrlView.text = "YouTube Music URL: not available"
             }
-            BuildConfig.RESOLVER_BASE_URL.isBlank() -> {
+            resolverUrl.isBlank() -> {
                 youtubeMusicUrlView.text =
-                    "Backend URL is not configured. Add resolverBaseUrl to local.properties."
+                    "Open Resolver settings to enter your server address."
             }
             else -> {
                 resolveWithBackend(attempts.start(trackId))
@@ -137,6 +205,7 @@ class MainActivity : Activity() {
         retryButton.visibility = View.GONE
         shareButton.visibility = View.VISIBLE
         youtubeMusicUrlView.text = "Resolving with backend..."
+        val resolverClient = BackendResolverClient(resolverUrl)
         Thread {
             val result = resolverClient.resolve(attempt.trackId)
             runOnUiThread {
@@ -153,7 +222,7 @@ class MainActivity : Activity() {
                     },
                     onFailure = { error ->
                         currentYoutubeMusicUrl = null
-                        showFailure(attempt, error.resolutionMessage())
+                        showFailure(attempt, error.resolutionMessage(), resolverClient)
                         shareButton.visibility = View.GONE
                         retryButton.visibility = View.VISIBLE
                     },
@@ -162,7 +231,7 @@ class MainActivity : Activity() {
         }.start()
     }
 
-    private fun showFailure(attempt: ResolutionAttempts.Attempt, message: String) {
+    private fun showFailure(attempt: ResolutionAttempts.Attempt, message: String, resolverClient: BackendResolverClient) {
         youtubeMusicUrlView.text = "$message\nChecking resolver…"
         Thread {
             val status = resolverClient.checkHealth()
