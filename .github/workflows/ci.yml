@@ -15,6 +15,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  setup-test:
+    name: Windows signing setup and recovery
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m unittest discover -s scripts -p test_setup_signing.py
+
   backend:
     name: Backend tests
     runs-on: ubuntu-latest
@@ -81,7 +95,7 @@ jobs:
 
   sign:
     name: Verify APK signing
-    needs: [backend, android]
+    needs: [backend, android, setup-test]
     runs-on: ubuntu-latest
     permissions:
       contents: read

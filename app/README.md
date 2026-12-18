@@ -37,7 +37,9 @@ On your own computer with Python 3.10+, JDK 17 keytool and authenticated GitHub 
 python scripts/setup_signing.py
 ```
 
-Save the random password separately from an encrypted backup of the generated converter.p12 in ~/.android/converter-release. The script sends the key and password together through stdin to one repository Actions secret, ANDROID_SIGNING_BUNDLE. Protect workflow edits and repository write access. Never paste the bundle in chat or commit it. If the secret is lost, restore the same file and rerun the script with the original password. A replacement key breaks update compatibility.
+On Windows, a fresh setup generates the password automatically. The script verifies a recovery copy of the key and password encrypted with Windows DPAPI at `%USERPROFILE%\.android\converter-release\converter.dpapi`. Keep that file private. It depends on the original Windows account and machine. It is not a portable backup. Rerun the command under that account if an upload fails or the secret is lost. Existing secrets are left unchanged.
+
+On other platforms or for a pre-existing converter.p12, keep the original password and key separately. GitHub receives the bundle via standard input as the Actions secret ANDROID_SIGNING_BUNDLE. Protect repository write access and workflow edits. Loss of both the secret and usable recovery copy requires a new signing identity and a reinstall.
 
 Pushes to main and manual CI runs on main publish version 0.1.N using CI run number N and version code N+1. Keep the workflow counter increasing. Both test jobs must pass before signing. PRs test signing with a disposable key. Only the publishing job has write permission. If setup is late, dispatch CI on main after configuring the secret. Use a new workflow dispatch for a new version. Verify the first release on the device, then dispatch a second build to test in-place installation.
 
