@@ -18,10 +18,18 @@ class ReleasesTest {
         val releases = parseReleases(data)
         assertEquals(listOf(10, 9), releases.map { it.number })
         assertEquals("Fix retry", releases.first().notes)
-        assertTrue(releases.first().url.endsWith("/android-0.1.10/converter.apk"))
-        assertTrue(releases.first().url.startsWith("https://github.com/lukedesando/"))
-        assertEquals("sha256:123", releases.first().digest)
         assertTrue(parseReleases("[]").isEmpty())
+    }
+
+    @Test fun onlyShowsNotesForNewerReleases() {
+        val releases = listOf(Release(18, "Remember themes"), Release(17, "Artist credits"))
+        val summary = releaseSummary(releases, "0.1.17", 18)
+        assertTrue(summary.contains("Latest v0.1.18"))
+        assertTrue(summary.contains("Remember themes"))
+        assertFalse(summary.contains("Artist credits"))
+        assertTrue(summary.contains("doesn’t install"))
+        assertEquals("Version 0.1.18 is up to date.", releaseSummary(releases, "0.1.18", 19))
+        assertEquals("No published Android release yet.", releaseSummary(emptyList(), "0.1.17", 18))
     }
 
     @Test fun limitsPlainHttpToPrivateOverlayRange() {

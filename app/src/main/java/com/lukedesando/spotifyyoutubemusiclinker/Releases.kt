@@ -1,11 +1,9 @@
 package com.lukedesando.spotifyyoutubemusiclinker
 
 import org.json.JSONArray
-import java.io.File
 import java.io.IOException
 import java.net.URI
 import java.net.URL
-import java.security.MessageDigest
 import javax.net.ssl.HttpsURLConnection
 
 internal fun trustedTransport(uri: URI): Boolean {
@@ -16,13 +14,11 @@ internal fun trustedTransport(uri: URI): Boolean {
         parts[1].toInt() in 64..127
 }
 
-internal data class Release(val number: Int, val notes: String, val digest: String) {
+internal data class Release(val number: Int, val notes: String) {
     val version get() = "0.1.$number"
-    val url get() = "https://github.com/$REPO/releases/download/android-$version/converter.apk"
 }
 
 private const val REPO = "lukedesando/spotify-youtube-music-converter"
-private const val MAX_APK = 64 * 1024 * 1024
 
 internal fun parseReleases(json: String): List<Release> {
     val list = JSONArray(json)
@@ -33,9 +29,9 @@ internal fun parseReleases(json: String): List<Release> {
         val match = tag.matchEntire(item.optString("tag_name")) ?: return@mapNotNull null
         val number = match.groupValues[1].toIntOrNull() ?: return@mapNotNull null
         val assets = item.getJSONArray("assets")
-        val apk = (0 until assets.length()).map { assets.getJSONObject(it) }
-            .singleOrNull { it.optString("name") == "converter.apk" } ?: return@mapNotNull null
-        Release(number, item.optString("body").take(500), apk.optString("digest"))
+        val apkCount = (0 until assets.length()).count { assets.getJSONObject(it).optString("name") == "converter.apk" }
+        if (apkCount != 1 || number == Int.MAX_VALUE) return@mapNotNull null
+        Release(number, item.optString("body").take(500))
     }.sortedByDescending { it.number }
 }
 
@@ -47,25 +43,20 @@ internal fun checkReleases(): List<Release> {
     return parseReleases(data.toString("UTF-8"))
 }
 
-internal fun download(release: Release, file: File) {
-    require(Regex("sha256:[0-9a-f]{64}").matches(release.digest)) { "Missing APK checksum." }
-    val digest = MessageDigest.getInstance("SHA-256")
-    file.outputStream().use { output ->
-        fetch(release.url, MAX_APK) { bytes, count ->
-            digest.update(bytes, 0, count)
-            output.write(bytes, 0, count)
-        }
-    }
-    val hash = digest.digest().joinToString("") { "%02x".format(it) }
-    check("sha256:$hash" == release.digest) { "APK checksum failed." }
+internal fun releaseSummary(releases: List<Release>, installed: String, versionCode: Int): String {
+    val latest = releases.firstOrNull() ?: return "No published Android release yet."
+    if (latest.number + 1 <= versionCode) return "Version $installed is up to date."
+    val changes = releases.filter { it.number + 1 > versionCode }
+        .joinToString("\n\n") { "v${it.version}  ${it.notes}" }
+    return "Installed v$installed · Latest v${latest.version}\n\n" +
+        "This app checks for updates but doesn’t install them.\n\nRecent changes\n$changes"
 }
 
 private fun fetch(address: String, limit: Int, consume: (ByteArray, Int) -> Unit) {
     var url = URL(address)
     repeat(4) {
         require(url.protocol == "https" && url.userInfo == null &&
-            url.host in setOf("api.github.com", "github.com", "release-assets.githubusercontent.com",
-                "objects.githubusercontent.com")) { "Unexpected download host." }
+            url.host == "api.github.com") { "Unexpected release information host." }
         val connection = url.openConnection() as HttpsURLConnection
         try {
             connection.connectTimeout = 10000
@@ -83,7 +74,7 @@ private fun fetch(address: String, limit: Int, consume: (ByteArray, Int) -> Unit
                             val count = input.read(buffer)
                             if (count < 0) break
                             total += count
-                            check(total <= limit) { "Download too large." }
+                            check(total <= limit) { "Release information too large." }
                             consume(buffer, count)
                         }
                     }

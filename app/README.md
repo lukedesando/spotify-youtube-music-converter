@@ -18,7 +18,9 @@ Kotlin Android share-target client for turning a shared Spotify track into a You
 Tap the left 40% of the artwork or caption for the previous theme. Tap the
 rest for the next. Both directions wrap. The app saves the theme on the device
 separately from the resolver URL. Switching themes does not send another
-request or clear the current result.
+request or clear the current result. The last selection is applied before
+the screen is shown, both from the launcher and for a shared track. Returning
+to an older screen picks up changes from another instance.
 
 The six scenes follow the order on [desando.org](https://desando.org/).
 The app shows each artist and source beneath the artwork title. Images are
@@ -54,11 +56,19 @@ resolverBaseUrl=http://<reachable-backend-host>:8000
 
 The host can be a development machine or server as long as the Android device can reach it. Do not commit personal LAN or private-network addresses. A saved **Resolver settings** URL takes precedence over the build default. CI builds have no default. Save the trusted base URL once on the phone. Saving retries the current share. Use HTTPS or the numeric HTTP address of your trusted Tailscale resolver with Tailscale connected. The app checks the address range but cannot verify that the VPN is active.
 
-## Signed wireless updates
+## Signed releases and update checks
 
-1. Before switching from debug, record the resolver URL. Download **converter.apk** from [GitHub Releases](https://github.com/lukedesando/spotify-youtube-music-converter/releases) first. The dedicated signing certificate requires removing the debug app once, which erases its local data. Install the downloaded release and save the URL in **Resolver settings**.
-2. Tap **Check for Updates** when you want a new build. Review the recent changes and tap **Download and Install**. If prompted, allow this app to install packages and confirm the update in Android. Later updates retain the saved URL. No background checks or notifications.
-3. If verification fails, keep your existing installation. Check the signing certificate, GitHub asset digest and version. The app shows up to 30 recent releases and checks GitHub independently of the resolver.
+**Check for Updates** reads the latest version and notes from GitHub on demand.
+It does not download an APK, request install permission or launch the installer.
+The release workflow checks the signed APK's package, version, signature and
+absence of the package-install permission. Keep the existing signing identity
+for in-place updates, which preserve themes and resolver settings. Switching
+from a debug signature requires a fresh install and resets local settings.
+
+If Play Protect blocks an APK, stop the installation and keep protection on.
+Review the exact build, its permissions and the release logs. If a false
+positive is suspected, follow [Google's developer guidance](https://developers.google.com/android/play-protect/warning-dev-guidance)
+and use the SHA-256 of the APK itself, not the signing certificate, for an appeal.
 
 ### Maintainer setup
 

@@ -139,6 +139,12 @@ jobs:
           "${tools%/*}/aapt" dump badging converter.apk > badging.txt
           grep -F "package: name='com.lukedesando.spotifyyoutubemusiclinker' versionCode='$((GITHUB_RUN_NUMBER+1))'" badging.txt
           if grep -q application-debuggable badging.txt; then exit 1; fi
+          "${tools%/*}/aapt" dump permissions converter.apk > permissions.txt
+          if grep -Fq 'android.permission.REQUEST_INSTALL_PACKAGES' permissions.txt; then
+            echo "::error::The converter must not request permission to install packages."
+            exit 1
+          fi
+          echo "Verified: the signed APK does not request package installation."
           head -1 src/main/assets/recent-changes.txt > notes.txt
       - uses: actions/upload-artifact@v7
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
