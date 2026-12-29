@@ -2,17 +2,12 @@ package com.lukedesando.spotifyyoutubemusiclinker
 
 import android.app.Activity
 import android.app.AlertDialog
-import android.widget.EditText
-import java.net.URI
 import android.content.Intent
 import android.os.Bundle
-import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup
-import android.widget.ScrollView
-import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.TextView
+import android.widget.EditText
+import androidx.core.view.WindowCompat
+import java.net.URI
 
 class MainActivity : Activity() {
     private val updates by lazy { AppUpdates(this) }
@@ -22,24 +17,40 @@ class MainActivity : Activity() {
         updates.resumeInstall()
     }
 
-    private lateinit var sharedTextView: TextView
-    private lateinit var trackIdView: TextView
-    private lateinit var youtubeMusicUrlView: TextView
-    private lateinit var shareButton: Button
+    private lateinit var screen: ConverterScreen
+    private val appearance by lazy { getSharedPreferences("appearance", MODE_PRIVATE) }
+    private var scene = GalleryTheme.DUSK
     private val settings by lazy { getSharedPreferences("resolver", MODE_PRIVATE) }
     private val resolverUrl: String
         get() = settings.getString("url", null) ?: BuildConfig.RESOLVER_BASE_URL
     private var currentYoutubeMusicUrl: String? = null
-    private lateinit var retryButton: Button
     private val attempts = ResolutionAttempts()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(ScrollView(this).apply {
-            isFillViewport = true
-            addView(createContentView())
-        })
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        screen = ConverterScreen(this) { previous ->
+            scene = scene.step(previous)
+            appearance.edit().putString("theme", scene.name).apply()
+            applyTheme()
+        }
+        screen.retry.setOnClickListener { attempts.retry()?.let { resolveWithBackend(it) } }
+        screen.share.setOnClickListener { shareYoutubeMusicLink() }
+        screen.resolver.setOnClickListener { editResolver() }
+        screen.changes.setOnClickListener { showChanges() }
+        screen.updates.setOnClickListener { updates.check(screen.updates) }
+        setContentView(screen)
+        scene = GalleryTheme.restore(appearance.getString("theme", null))
+        applyTheme()
         renderIntent(intent)
+    }
+
+    private fun applyTheme() {
+        screen.applyTheme(scene)
+        WindowCompat.getInsetsController(window, screen).apply {
+            isAppearanceLightStatusBars = scene.light
+            isAppearanceLightNavigationBars = scene.light
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -48,76 +59,17 @@ class MainActivity : Activity() {
         renderIntent(intent)
     }
 
-    private fun createContentView(): LinearLayout {
-        val padding = (24 * resources.displayMetrics.density).toInt()
-
-        sharedTextView = TextView(this).apply {
-            textSize = 16f
+    private fun showChanges() {
+        val notes = try {
+            assets.open("recent-changes.txt").bufferedReader().use { it.readText() }
+        } catch (_: java.io.IOException) {
+            "Local build. Change history is included in CI builds."
         }
-        trackIdView = TextView(this).apply {
-            textSize = 20f
-        }
-        youtubeMusicUrlView = TextView(this).apply {
-            textSize = 16f
-        }
-        retryButton = Button(this).apply {
-            text = "Try Again"
-            visibility = View.GONE
-            setOnClickListener {
-                attempts.retry()?.let { resolveWithBackend(it) }
-            }
-        }
-        shareButton = Button(this).apply {
-            text = "Share YouTube Music Link"
-            isEnabled = false
-            setOnClickListener {
-                shareYoutubeMusicLink()
-            }
-        }
-
-        return LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(padding, padding, padding, padding)
-            addView(
-                TextView(context).apply {
-                    text = "Shared Spotify link"
-                    textSize = 24f
-                },
-                LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                ),
-            )
-            addView(sharedTextView)
-            addView(trackIdView)
-            addView(youtubeMusicUrlView)
-            addView(retryButton)
-            addView(shareButton)
-            addView(Button(context).apply {
-                text = "Resolver settings"
-                setOnClickListener { editResolver() }
-            })
-            addView(Button(context).apply {
-                text = "What’s new · v${BuildConfig.VERSION_NAME}"
-                setOnClickListener {
-                    val notes = try {
-                        assets.open("recent-changes.txt").bufferedReader().use { it.readText() }
-                    } catch (_: java.io.IOException) {
-                        "Local build. Change history is included in CI builds."
-                    }
-                    AlertDialog.Builder(this@MainActivity)
-                        .setTitle("Recent changes · v${BuildConfig.VERSION_NAME}")
-                        .setMessage(notes)
-                        .setPositiveButton("Close", null)
-                        .show()
-                }
-            })
-            addView(Button(context).apply {
-                text = "Check for Updates"
-                setOnClickListener { updates.check(this) }
-            })
-        }
+        AlertDialog.Builder(this)
+            .setTitle("Recent changes · v${BuildConfig.VERSION_NAME}")
+            .setMessage(notes)
+            .setPositiveButton("Close", null)
+            .show()
     }
 
     private fun editResolver() {
@@ -157,29 +109,23 @@ class MainActivity : Activity() {
         val sharedText = intent?.sharedText()
         val trackId = SpotifyTrackUrlParser.extractTrackId(sharedText)
         attempts.reset()
-        retryButton.visibility = View.GONE
-        shareButton.visibility = View.VISIBLE
+        screen.retry.visibility = View.GONE
+        screen.share.visibility = View.VISIBLE
         currentYoutubeMusicUrl = null
 
-        sharedTextView.text = "Shared text: ${sharedText ?: "None"}"
-        trackIdView.text = if (trackId == null) {
-            "Spotify track ID: not found"
-        } else {
-            "Spotify track ID: $trackId"
+        screen.source.text = when {
+            sharedText.isNullOrBlank() -> "Share a track from Spotify to convert its link."
+            trackId == null -> "That isn’t a Spotify track link. Share a song from Spotify."
+            else -> sharedText
         }
-
-        shareButton.isEnabled = false
+        screen.track.visibility = if (trackId == null) View.GONE else View.VISIBLE
+        screen.track.text = if (trackId == null) "" else "Spotify track ID: $trackId"
+        screen.result.visibility = if (trackId == null) View.GONE else View.VISIBLE
+        screen.share.isEnabled = false
         when {
-            trackId == null -> {
-                youtubeMusicUrlView.text = "YouTube Music URL: not available"
-            }
-            resolverUrl.isBlank() -> {
-                youtubeMusicUrlView.text =
-                    "Open Resolver settings to enter your server address."
-            }
-            else -> {
-                resolveWithBackend(attempts.start(trackId))
-            }
+            trackId == null -> screen.result.text = ""
+            resolverUrl.isBlank() -> screen.result.text = "Enter your server address in Resolver settings."
+            else -> resolveWithBackend(attempts.start(trackId))
         }
     }
 
@@ -202,9 +148,9 @@ class MainActivity : Activity() {
     }
 
     private fun resolveWithBackend(attempt: ResolutionAttempts.Attempt) {
-        retryButton.visibility = View.GONE
-        shareButton.visibility = View.VISIBLE
-        youtubeMusicUrlView.text = "Resolving with backend..."
+        screen.retry.visibility = View.GONE
+        screen.share.visibility = View.VISIBLE
+        screen.result.text = "Finding your track on YouTube Music…"
         val resolverClient = BackendResolverClient(resolverUrl)
         Thread {
             val result = resolverClient.resolve(attempt.trackId)
@@ -216,15 +162,15 @@ class MainActivity : Activity() {
                 result.fold(
                     onSuccess = { resolved ->
                         currentYoutubeMusicUrl = resolved.musicUrl
-                        youtubeMusicUrlView.text =
+                        screen.result.text =
                             "YouTube Music URL: ${resolved.musicUrl}\nConfidence: ${resolved.confidence}"
-                        shareButton.isEnabled = true
+                        screen.share.isEnabled = true
                     },
                     onFailure = { error ->
                         currentYoutubeMusicUrl = null
                         showFailure(attempt, error.resolutionMessage(), resolverClient)
-                        shareButton.visibility = View.GONE
-                        retryButton.visibility = View.VISIBLE
+                        screen.share.visibility = View.GONE
+                        screen.retry.visibility = View.VISIBLE
                     },
                 )
             }
@@ -232,12 +178,12 @@ class MainActivity : Activity() {
     }
 
     private fun showFailure(attempt: ResolutionAttempts.Attempt, message: String, resolverClient: BackendResolverClient) {
-        youtubeMusicUrlView.text = "$message\nChecking resolver…"
+        screen.result.text = "$message\nChecking resolver…"
         Thread {
             val status = resolverClient.checkHealth()
             runOnUiThread {
                 if (!isDestroyed && !isFinishing && attempts.isCurrentFailure(attempt)) {
-                    youtubeMusicUrlView.text = "$message\n$status"
+                    screen.result.text = "$message\n$status"
                 }
             }
         }.start()

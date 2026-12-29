@@ -13,6 +13,31 @@ Kotlin Android share-target client for turning a shared Spotify track into a You
 - Leaves sharing disabled when the input is invalid, the backend is not configured, or resolution fails.
 - Does not contain API credentials.
 
+## Gallery themes
+
+Tap the left 40% of the artwork or caption for the previous theme. Tap the
+rest for the next. Both directions wrap. The app saves the theme on the device
+separately from the resolver URL. Switching themes does not send another
+request or clear the current result.
+
+The palettes and ordering come from [desando.org](https://desando.org/).
+The images are bundled for offline use. In order:
+
+- [Mountain Dusk](https://ansimuz.itch.io/mountain-dusk-parallax-background), Ansimuz (CC0).
+- [Twilight Moon at Ryōgoku Bridge](https://www.metmuseum.org/art/collection/search/45294), Utagawa Hiroshige (The Met, public domain).
+- [Warped City](https://ansimuz.itch.io/warped-city), Ansimuz (CC0).
+- [Kajikazawa in Kai Province](https://www.metmuseum.org/art/collection/search/39800), Katsushika Hokusai (The Met, public domain).
+- [Nocturne: The Thames at Battersea](https://www.metmuseum.org/art/collection/search/337702), James McNeill Whistler (The Met, public domain).
+- [Heart of the Andes](https://www.metmuseum.org/art/collection/search/10481), Frederic Edwin Church (The Met, public domain).
+- Ivy, original generated artwork for the converter. The website's portrait is not bundled.
+
+To check the layout, open the app with no share, then try both sides of the
+frame at 39% and 41% of its width. Check the two light themes with large fonts
+and in landscape. With TalkBack, use **Previous theme** and **Next theme**.
+Reopen the app and share a track. Change themes during resolution and after
+a match; confirm that only the original request runs and the share action
+still contains the same URL. Repeat with a failed request and check **Try Again**.
+
 ## Backend URL configuration
 
 Set a backend URL in the untracked root `local.properties` file:
