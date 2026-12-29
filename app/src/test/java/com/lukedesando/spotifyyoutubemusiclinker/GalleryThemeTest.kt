@@ -8,7 +8,7 @@ import kotlin.math.pow
 class GalleryThemeTest {
     @Test
     fun cyclesInGalleryOrderAndWrapsBothWays() {
-        val expected = listOf("DUSK", "PRINT", "NEON", "INDIGO", "FOG", "ANDES", "IVY")
+        val expected = listOf("DUSK", "PRINT", "NEON", "INDIGO", "FOG", "ANDES")
         var current = GalleryTheme.DUSK
         for (name in expected) {
             assertEquals(name, current.name)
@@ -16,7 +16,7 @@ class GalleryThemeTest {
             current = current.step(false)
         }
         assertEquals(GalleryTheme.DUSK, current)
-        assertEquals(GalleryTheme.IVY, current.step(true))
+        assertEquals(GalleryTheme.ANDES, current.step(true))
     }
 
     @Test
@@ -24,6 +24,15 @@ class GalleryThemeTest {
         for (theme in GalleryTheme.entries) assertEquals(theme, GalleryTheme.restore(theme.name))
         assertEquals(GalleryTheme.DUSK, GalleryTheme.restore(null))
         assertEquals(GalleryTheme.DUSK, GalleryTheme.restore("unknown"))
+        assertEquals(GalleryTheme.DUSK, GalleryTheme.restore("IVY"))
+    }
+
+    @Test
+    fun eachSceneHasAnArtistAndSource() {
+        for (theme in GalleryTheme.entries) {
+            assertTrue(theme.name, theme.artist.isNotBlank())
+            assertTrue(theme.name, theme.source.isNotBlank())
+        }
     }
 
     @Test
