@@ -30,9 +30,21 @@ internal class GalleryFrame(context: Context, private val onStep: (previous: Boo
     private val caption = TextView(context).apply {
         gravity = Gravity.CENTER
         textSize = 15f
-        minHeight = context.dp(48)
-        setPadding(context.dp(48), context.dp(8), context.dp(48), context.dp(8))
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+    }
+
+    private val credit = TextView(context).apply {
+        gravity = Gravity.CENTER
+        textSize = 14f
+        setPadding(0, context.dp(2), 0, 0)
+        accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+    }
+    private val captionBlock = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER
+        setPadding(context.dp(48), context.dp(8), context.dp(48), context.dp(8))
+        addView(caption, MATCH_PARENT, WRAP_CONTENT)
+        addView(credit, MATCH_PARENT, WRAP_CONTENT)
     }
 
     // The two real buttons cover the entire frame, including its caption.
@@ -59,7 +71,7 @@ internal class GalleryFrame(context: Context, private val onStep: (previous: Boo
         addView(LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             addView(picture, MATCH_PARENT, height)
-            addView(caption, MATCH_PARENT, WRAP_CONTENT)
+            addView(captionBlock, MATCH_PARENT, WRAP_CONTENT)
         })
         addView(LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -77,6 +89,8 @@ internal class GalleryFrame(context: Context, private val onStep: (previous: Boo
         }
         caption.text = scene.title
         caption.setTextColor(scene.ink.opaque)
+        credit.text = "${scene.artist} · ${scene.source}"
+        credit.setTextColor(scene.muted.opaque)
         back.setTextColor(scene.accent.opaque)
         forward.setTextColor(scene.accent.opaque)
     }

@@ -20,8 +20,10 @@ rest for the next. Both directions wrap. The app saves the theme on the device
 separately from the resolver URL. Switching themes does not send another
 request or clear the current result.
 
-The palettes and ordering come from [desando.org](https://desando.org/).
-The images are bundled for offline use. In order:
+The six scenes follow the order on [desando.org](https://desando.org/).
+The app shows each artist and source beneath the artwork title. Images are
+bundled for offline use. Use only human-made art approved by the owner.
+The links below identify the original sources, in display order:
 
 - [Mountain Dusk](https://ansimuz.itch.io/mountain-dusk-parallax-background), Ansimuz (CC0).
 - [Twilight Moon at Ryōgoku Bridge](https://www.metmuseum.org/art/collection/search/45294), Utagawa Hiroshige (The Met, public domain).
@@ -29,9 +31,13 @@ The images are bundled for offline use. In order:
 - [Kajikazawa in Kai Province](https://www.metmuseum.org/art/collection/search/39800), Katsushika Hokusai (The Met, public domain).
 - [Nocturne: The Thames at Battersea](https://www.metmuseum.org/art/collection/search/337702), James McNeill Whistler (The Met, public domain).
 - [Heart of the Andes](https://www.metmuseum.org/art/collection/search/10481), Frederic Edwin Church (The Met, public domain).
-- Ivy, original generated artwork for the converter. The website's portrait is not bundled.
 
-To check the layout, open the app with no share, then try both sides of the
+Version 0.1.15 included an AI-generated Ivy image. It has been removed.
+A saved Ivy selection falls back to Mountain Dusk. The website's portrait
+is not bundled.
+
+To check the layout, open the app with no share. Verify the artist and source
+under each title, then try both sides of the
 frame at 39% and 41% of its width. Check the two light themes with large fonts
 and in landscape. With TalkBack, use **Previous theme** and **Next theme**.
 Reopen the app and share a track. Change themes during resolution and after
