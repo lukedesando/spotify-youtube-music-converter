@@ -24,7 +24,6 @@ internal fun Context.panel(fill: Int, border: Int? = null) = GradientDrawable().
 
 internal class GalleryFrame(context: Context, private val onStep: (previous: Boolean) -> Unit) : FrameLayout(context) {
     private val picture = ImageView(context).apply {
-        scaleType = ImageView.ScaleType.CENTER_CROP
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
     private val caption = TextView(context).apply {
@@ -83,6 +82,8 @@ internal class GalleryFrame(context: Context, private val onStep: (previous: Boo
 
     fun show(scene: GalleryTheme) {
         background = context.panel(scene.frame.opaque, scene.line.opaque)
+        picture.scaleType = if (scene.showFullArtwork) ImageView.ScaleType.FIT_CENTER
+            else ImageView.ScaleType.CENTER_CROP
         picture.setImageResource(scene.art)
         if (scene == GalleryTheme.DUSK || scene == GalleryTheme.NEON) {
             (picture.drawable as? BitmapDrawable)?.setFilterBitmap(false)

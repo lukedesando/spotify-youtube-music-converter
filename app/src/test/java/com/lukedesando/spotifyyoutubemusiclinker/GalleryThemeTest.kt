@@ -8,7 +8,9 @@ import kotlin.math.pow
 class GalleryThemeTest {
     @Test
     fun cyclesInGalleryOrderAndWrapsBothWays() {
-        val expected = listOf("DUSK", "PRINT", "NEON", "INDIGO", "FOG", "ANDES")
+        val expected = listOf(
+            "DUSK", "PRINT", "NEON", "INDIGO", "FOG", "ANDES", "ALMOND", "WHEAT", "RHONE",
+        )
         var current = GalleryTheme.DUSK
         for (name in expected) {
             assertEquals(name, current.name)
@@ -16,7 +18,7 @@ class GalleryThemeTest {
             current = current.step(false)
         }
         assertEquals(GalleryTheme.DUSK, current)
-        assertEquals(GalleryTheme.ANDES, current.step(true))
+        assertEquals(GalleryTheme.RHONE, current.step(true))
     }
 
     @Test
@@ -33,6 +35,15 @@ class GalleryThemeTest {
             assertTrue(theme.name, theme.artist.isNotBlank())
             assertTrue(theme.name, theme.source.isNotBlank())
         }
+    }
+
+    @Test
+    fun vanGoghArtIsUncroppedAndCredited() {
+        for (theme in listOf(GalleryTheme.ALMOND, GalleryTheme.WHEAT, GalleryTheme.RHONE)) {
+            assertEquals("Vincent van Gogh", theme.artist)
+            assertTrue(theme.name, theme.showFullArtwork)
+        }
+        assertTrue(GalleryTheme.RHONE.source.contains("Paul Hermans"))
     }
 
     @Test
