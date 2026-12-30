@@ -70,7 +70,8 @@ class MainActivity : Activity() {
         }
         AlertDialog.Builder(this)
             .setTitle("Recent changes · v${BuildConfig.VERSION_NAME}")
-            .setMessage(notes)
+            .setMessage(notes.trimEnd() + "\n\nLauncher icon: Twemoji Musical Notes by Twitter, Inc. " +
+                "and contributors · CC BY 4.0")
             .setPositiveButton("Close", null)
             .show()
     }

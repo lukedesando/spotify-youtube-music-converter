@@ -13,6 +13,16 @@ Kotlin Android share-target client for turning a shared Spotify track into a You
 - Leaves sharing disabled when the input is invalid, the backend is not configured, or resolution fails.
 - Does not contain API credentials.
 
+## Launcher icon
+
+[Musical Notes (U+1F3B6)](https://github.com/twitter/twemoji/blob/bad3bceeafc901ace42a3dfe0421db6388daafb9/assets/svg/1f3b6.svg)
+by [Twitter, Inc. and Twemoji contributors](https://github.com/twitter/twemoji),
+licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+The icon preserves the original paths and blue fill. The app scales and
+positions them on the Mountain Dusk background, provides raster versions
+for older launchers and lets Android tint the notes for themed icons.
+The credit is also visible under **What’s new**.
+
 ## Gallery themes
 
 Tap the left 40% of the artwork or caption for the previous theme. Tap the
