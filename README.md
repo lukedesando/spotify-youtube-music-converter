@@ -82,7 +82,7 @@ Invoke-RestMethod http://127.0.0.1:8000/health
 
 ## Android updates
 
-Download the signed converter.apk from [Releases](https://github.com/lukedesando/spotify-youtube-music-converter/releases). Use **Check for Updates** on the phone for later builds. See [installation, resolver setup and signing](app/README.md#signed-wireless-updates) before switching from debug.
+**Check for Updates** shows the latest version and release notes. The converter does not install updates. See [signed releases and update checks](app/README.md#signed-releases-and-update-checks) for release verification and signing.
 
 ## Android build
 

@@ -3,6 +3,7 @@ package com.lukedesando.spotifyyoutubemusiclinker
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.view.View
 import android.widget.EditText
@@ -12,14 +13,14 @@ import java.net.URI
 class MainActivity : Activity() {
     private val updates by lazy { AppUpdates(this) }
 
-    override fun onResume() {
-        super.onResume()
-        updates.resumeInstall()
-    }
-
     private lateinit var screen: ConverterScreen
     private val appearance by lazy { getSharedPreferences("appearance", MODE_PRIVATE) }
-    private var scene = GalleryTheme.DUSK
+    private val themes by lazy {
+        ThemeSelection(
+            read = { appearance.getString("theme", null) },
+            save = { appearance.edit().putString("theme", it).apply() },
+        )
+    }
     private val settings by lazy { getSharedPreferences("resolver", MODE_PRIVATE) }
     private val resolverUrl: String
         get() = settings.getString("url", null) ?: BuildConfig.RESOLVER_BASE_URL
@@ -29,23 +30,25 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        screen = ConverterScreen(this) { previous ->
-            scene = scene.step(previous)
-            appearance.edit().putString("theme", scene.name).apply()
-            applyTheme()
-        }
+        screen = ConverterScreen(this) { previous -> applyTheme(themes.step(previous)) }
         screen.retry.setOnClickListener { attempts.retry()?.let { resolveWithBackend(it) } }
         screen.share.setOnClickListener { shareYoutubeMusicLink() }
         screen.resolver.setOnClickListener { editResolver() }
         screen.changes.setOnClickListener { showChanges() }
         screen.updates.setOnClickListener { updates.check(screen.updates) }
+        applyTheme(themes.current)
         setContentView(screen)
-        scene = GalleryTheme.restore(appearance.getString("theme", null))
-        applyTheme()
         renderIntent(intent)
     }
 
-    private fun applyTheme() {
+    override fun onStart() {
+        super.onStart()
+        // A separate share-target activity may have changed the device-wide selection.
+        if (themes.refresh()) applyTheme(themes.current)
+    }
+
+    private fun applyTheme(scene: GalleryTheme) {
+        window.setBackgroundDrawable(ColorDrawable(scene.background.opaque))
         screen.applyTheme(scene)
         WindowCompat.getInsetsController(window, screen).apply {
             isAppearanceLightStatusBars = scene.light
@@ -67,7 +70,8 @@ class MainActivity : Activity() {
         }
         AlertDialog.Builder(this)
             .setTitle("Recent changes · v${BuildConfig.VERSION_NAME}")
-            .setMessage(notes)
+            .setMessage(notes.trimEnd() + "\n\nLauncher icon: Twemoji Musical Notes by Twitter, Inc. " +
+                "and contributors · CC BY 4.0")
             .setPositiveButton("Close", null)
             .show()
     }
