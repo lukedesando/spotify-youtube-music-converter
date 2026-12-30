@@ -36,8 +36,10 @@ class MainActivity : Activity() {
         screen.resolver.setOnClickListener { editResolver() }
         screen.changes.setOnClickListener { showChanges() }
         screen.updates.setOnClickListener { updates.check(screen.updates) }
-        applyTheme(themes.current)
+        // Paint the saved scene before the first frame. The system bars belong to the attached window.
+        screen.applyTheme(themes.current)
         setContentView(screen)
+        screen.post { applyWindowTheme(themes.current) }
         renderIntent(intent)
     }
 
@@ -48,8 +50,13 @@ class MainActivity : Activity() {
     }
 
     private fun applyTheme(scene: GalleryTheme) {
-        window.setBackgroundDrawable(ColorDrawable(scene.background.opaque))
         screen.applyTheme(scene)
+        applyWindowTheme(scene)
+    }
+
+    private fun applyWindowTheme(scene: GalleryTheme) {
+        if (!screen.isAttachedToWindow || isFinishing || isDestroyed) return
+        window.setBackgroundDrawable(ColorDrawable(scene.background.opaque))
         WindowCompat.getInsetsController(window, screen).apply {
             isAppearanceLightStatusBars = scene.light
             isAppearanceLightNavigationBars = scene.light

@@ -96,7 +96,7 @@ On Windows, a fresh setup generates the password automatically. The script verif
 
 On other platforms or for a pre-existing converter.p12, keep the original password and key separately. GitHub receives the bundle via standard input as the Actions secret ANDROID_SIGNING_BUNDLE. Protect repository write access and workflow edits. Loss of both the secret and usable recovery copy requires a new signing identity and a reinstall.
 
-Pushes to main and manual CI runs on main publish version 0.1.N using CI run number N and version code N+1. Keep the workflow counter increasing. Both test jobs must pass before signing. PRs test signing with a disposable key. Only the publishing job has write permission. If setup is late, dispatch CI on main after configuring the secret. Use a new workflow dispatch for a new version. Verify the first release on the device, then dispatch a second build to test in-place installation.
+Pushes to main and manual CI runs on main publish version 0.1.N using CI run number N and version code N+1. Keep the workflow counter increasing. The test and build jobs must pass before signing. PRs use a disposable signing key. Before publication, CI opens the signed APK on a fresh Android 15 emulator, changes themes, restarts it and verifies a shared track with no resolver configured. Only the publishing job has write permission. If setup is late, dispatch CI on main after configuring the secret. Use a new workflow dispatch for a new version. Verify the first release on the device, then dispatch a second build to test in-place installation.
 
 ## Build and test
 
