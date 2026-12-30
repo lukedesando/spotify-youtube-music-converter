@@ -20,7 +20,8 @@ rest for the next. Both directions wrap. The app saves the theme on the device
 separately from the resolver URL. Switching themes does not send another
 request or clear the current result.
 
-The six scenes follow the order on [desando.org](https://desando.org/).
+The first six scenes follow the order on [desando.org](https://desando.org/).
+The three Van Gogh paintings follow them and are shown uncropped.
 The app shows each artist and source beneath the artwork title. Images are
 bundled for offline use. Use only human-made art approved by the owner.
 The links below identify the original sources, in display order:
@@ -31,15 +32,18 @@ The links below identify the original sources, in display order:
 - [Kajikazawa in Kai Province](https://www.metmuseum.org/art/collection/search/39800), Katsushika Hokusai (The Met, public domain).
 - [Nocturne: The Thames at Battersea](https://www.metmuseum.org/art/collection/search/337702), James McNeill Whistler (The Met, public domain).
 - [Heart of the Andes](https://www.metmuseum.org/art/collection/search/10481), Frederic Edwin Church (The Met, public domain).
+- [Almond Blossom](https://www.vangoghmuseum.nl/en/collection/s0176V1962), Vincent van Gogh, 1890. Van Gogh Museum, Amsterdam (Vincent van Gogh Foundation). [Image via Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Amandelbloesem_-_s0176V1962_-_Van_Gogh_Museum.jpg).
+- [Wheat Field with Cypresses](https://www.metmuseum.org/art/collection/search/436535), Vincent van Gogh, 1889. The Metropolitan Museum of Art, New York ([Open Access, CC0](https://www.metmuseum.org/hubs/open-access)).
+- [Starry Night over the Rhône](https://www.musee-orsay.fr/en/artworks/la-nuit-etoilee-78696), Vincent van Gogh, 1888. Musée d’Orsay, Paris. [Photograph by Paul Hermans via Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Vincent_Van_Gogh_(1853-1890)_Sterrennacht_boven_de_Rh%C3%B4ne_-_Mus%C3%A9e_d%27Orsay_Parijs_22-8-2017_16-38-31.JPG).
 
 Version 0.1.15 included an AI-generated Ivy image. It has been removed.
 A saved Ivy selection falls back to Mountain Dusk. The website's portrait
 is not bundled.
 
 To check the layout, open the app with no share. Verify the artist and source
-under each title, then try both sides of the
-frame at 39% and 41% of its width. Check the two light themes with large fonts
-and in landscape. With TalkBack, use **Previous theme** and **Next theme**.
+under each title, then try both sides of the frame at 39% and 41% of its width.
+Check all light themes with large fonts and in landscape. With TalkBack, use
+**Previous theme** and **Next theme**.
 Reopen the app and share a track. Change themes during resolution and after
 a match; confirm that only the original request runs and the share action
 still contains the same URL. Repeat with a failed request and check **Try Again**.
